@@ -1173,68 +1173,159 @@ function renderGrid(data) {
   });
 }
 
+let currentModalEmployee = null;
+
+function telHref(value) {
+  return 'tel:' + String(value || '').replace(/[\s.\-()]/g, '');
+}
+
+function firstDialNumber(numbers) {
+  for (const n of numbers) {
+    const v = n.mobile || n.sd || n.ext;
+    if (v) return v;
+  }
+  return '';
+}
+
+function contactLines(emp) {
+  const numbers = getNumbers(emp);
+  const lines = [];
+  numbers.forEach((n, i) => {
+    const group = numbers.length > 1 ? (n.label || 'Line ' + (i + 1)) : '';
+    if (n.ext) lines.push({ group, name: 'Extension', value: cleanNum(n.ext), href: '' });
+    if (n.mobile) lines.push({ group, name: 'Mobile', value: cleanNum(n.mobile), href: telHref(n.mobile) });
+    if (n.sd) lines.push({ group, name: 'Direct line', value: cleanNum(n.sd), href: telHref(n.sd) });
+    if (n.sdNo) lines.push({ group, name: 'Speed dial', value: cleanNum(n.sdNo), href: '' });
+  });
+  return lines;
+}
+
+function contactLinesText(emp) {
+  const parts = [emp.name];
+  const sub = [emp.dept, emp.works_for_station].filter(Boolean).join(' · ');
+  if (sub) parts.push(sub);
+  contactLines(emp).forEach(l => parts.push(`${l.name}: ${l.value}`));
+  if (emp.email) parts.push(`Email: ${emp.email}`);
+  return parts.join('\n');
+}
+
+function contactVCard(emp) {
+  const esc = (v) => String(v || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+  const numbers = getNumbers(emp);
+  const out = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${esc(emp.name)}`, `N:${esc(emp.name)};;;;`];
+  if (emp.works_for_station) out.push(`ORG:${esc(emp.works_for_station)}`);
+  if (emp.dept) out.push(`TITLE:${esc(emp.dept)}`);
+  if (emp.email) out.push(`EMAIL;TYPE=WORK:${esc(emp.email)}`);
+  numbers.forEach(n => {
+    if (n.mobile) out.push(`TEL;TYPE=CELL:${esc(n.mobile)}`);
+    if (n.sd) out.push(`TEL;TYPE=WORK,VOICE:${esc(n.sd)}`);
+    if (n.ext) out.push(`TEL;TYPE=WORK,VOICE:${esc(n.ext)}`);
+    if (n.sdNo) out.push(`NOTE:${esc('Speed dial ' + cleanNum(n.sdNo))}`);
+  });
+  out.push('END:VCARD');
+  return out.join('\r\n');
+}
+
+function downloadContact() {
+  const emp = currentModalEmployee;
+  if (!emp) return;
+  const blob = new Blob([contactVCard(emp)], { type: 'text/vcard;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = String(emp.name || 'contact').replace(/[\\/:*?"<>|]/g, '').trim() + '.vcf';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+async function shareContact() {
+  const emp = currentModalEmployee;
+  if (!emp) return;
+  const text = contactLinesText(emp);
+  if (navigator.share) {
+    try { await navigator.share({ title: emp.name, text }); } catch (e) { /* user closed */ }
+    return;
+  }
+  try { await navigator.clipboard.writeText(text); } catch (e) { return; }
+  const label = document.getElementById('shareLabel');
+  if (label) {
+    label.textContent = 'Copied';
+    setTimeout(() => { label.textContent = 'Share'; }, 1600);
+  }
+}
+
+function contactIcon(kind) {
+  const base = 'w-5 h-5';
+  if (kind === 'call') return `<svg class="${base}" style="color:#296F35" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.948V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>`;
+  if (kind === 'teams') return `<svg class="${base}" style="color:#2563eb" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 4v-4z"/></svg>`;
+  if (kind === 'email') return `<svg class="${base} text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>`;
+  return `<svg class="${base} text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342a3 3 0 100 2.316m6.632-7.316a3 3 0 100-2.316M8.684 10.658l6.632-3.316"/><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></svg>`;
+}
+
+function contactActionTile(kind, label, href, disabled, extra) {
+  const cls = 'flex flex-col items-center justify-center gap-1.5 rounded-xl border py-3 transition-colors ' +
+    (disabled
+      ? 'border-slate-200 bg-slate-50 opacity-40 pointer-events-none'
+      : 'border-slate-200 bg-slate-50 hover:bg-white hover:border-brand-300 cursor-pointer');
+  const inner = `${contactIcon(kind)}<span id="${kind === 'share' ? 'shareLabel' : ''}" class="text-sm font-semibold text-slate-700">${label}</span>`;
+  if (href && !disabled) return `<a href="${href}" ${extra || ''} class="${cls}">${inner}</a>`;
+  if (disabled) return `<div class="${cls}">${inner}</div>`;
+  return `<button type="button" onclick="${extra}" class="${cls}">${inner}</button>`;
+}
+
 function openModal(emp) {
+  currentModalEmployee = emp;
   const c       = getBranchColor(emp.branch);
   const numbers = getNumbers(emp);
-  const isMulti = numbers.length > 1;
   const initials = emp.name.split(/[\s,]+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
   const locLabel = emp.location_name && emp.location_name !== 'Main' ? emp.location_name : (emp.station_name && emp.station_name !== 'Main' ? emp.station_name : '');
-  const badgeParts = placeLabelParts(emp.branch, emp.state_name, locLabel);
+  const placeLine = locLabel || (emp.state_name && emp.state_name !== 'Main' ? emp.state_name : '') || emp.branch || '';
+  const subLine = [emp.dept, placeLine].filter(Boolean).join(' · ');
+  const dial = firstDialNumber(numbers);
+  const teamsHref = emp.email ? 'https://teams.microsoft.com/l/chat/0/0?users=' + encodeURIComponent(emp.email) : '';
 
-  const numsHtml = numbers.map((n, i) => `
-    <div class="${isMulti ? 'bg-slate-50 rounded-xl p-4 border border-slate-200/60' : ''}">
-      ${isMulti ? `<p class="text-xs font-bold text-brand-600 uppercase tracking-wider mb-2.5">${n.label || 'Line ' + (i+1)}</p>` : ''}
-      <div class="space-y-2.5">
-        ${n.ext ? `<div class="flex items-center gap-3">
-          <div class="w-8 h-8 rounded-lg bg-brand-50 flex items-center justify-center flex-shrink-0"><svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.948V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg></div>
-          <div><p class="text-xs text-slate-400 font-medium">Extension</p><p class="font-mono font-semibold text-slate-800">${cleanNum(n.ext)}</p></div>
-        </div>` : ''}
-        ${n.mobile ? `<div class="flex items-center gap-3">
-          <div class="w-8 h-8 rounded-lg bg-brand-50 flex items-center justify-center flex-shrink-0"><svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg></div>
-          <div><p class="text-xs text-slate-400 font-medium">Mobile</p><a href="tel:${n.mobile.replace(/[\s.]/g,'')}" class="font-semibold text-brand-600 hover:underline">${cleanNum(n.mobile)}</a></div>
-        </div>` : ''}
-        ${n.sd ? `<div class="flex items-center gap-3">
-          <div class="w-8 h-8 rounded-lg bg-brand-50 flex items-center justify-center flex-shrink-0"><svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/></svg></div>
-          <div><p class="text-xs text-slate-400 font-medium">Direct Line</p><p class="font-mono font-semibold text-slate-800">${cleanNum(n.sd)}</p></div>
-        </div>` : ''}
-        ${n.sdNo ? `<div class="flex items-center gap-3">
-          <div class="w-8 h-8 rounded-lg bg-brand-50 flex items-center justify-center flex-shrink-0"><svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 9h.01M9 9h.01M9 15h6"/></svg></div>
-          <div><p class="text-xs text-slate-400 font-medium">Speed Dial</p><p class="font-mono font-semibold text-slate-800">${cleanNum(n.sdNo)}</p></div>
-        </div>` : ''}
-        ${!n.ext && !n.mobile && !n.sd && !n.sdNo ? `<p class="text-sm text-slate-400">No contact details</p>` : ''}
-      </div>
-    </div>`).join('');
+  const rows = contactLines(emp);
+  const rowsHtml = rows.length ? rows.map((r, i) => `
+    ${r.group && (i === 0 || r.group !== rows[i-1].group) ? `<p class="text-[11px] font-semibold uppercase tracking-wider text-brand-600 mt-3 first:mt-0">${r.group}</p>` : ''}
+    <div class="flex items-center justify-between gap-3 py-2">
+      <span class="text-sm text-slate-500">${r.name}</span>
+      ${r.href
+        ? `<a href="${r.href}" class="font-mono text-sm sm:text-base font-semibold text-slate-900 hover:text-brand-600">${r.value}</a>`
+        : `<span class="font-mono text-sm sm:text-base font-semibold text-slate-900 text-right">${r.value}</span>`}
+    </div>`).join('') : '<p class="text-sm text-slate-400 py-3">No contact details</p>';
 
   document.getElementById('modalContent').innerHTML = `
-    <div class="p-4 sm:p-6 max-h-[90vh] sm:max-h-[85vh] overflow-y-auto">
-      <div class="flex items-start gap-3 sm:gap-4 mb-4 sm:mb-6">
-        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl flex items-center justify-center text-lg sm:text-xl font-bold flex-shrink-0 shadow-sm" style="background-color:${c.bg};color:${c.text}">${initials}</div>
-        <div class="min-w-0 flex-1">
-          <h2 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">${emp.name}</h2>
-          <p class="text-slate-500 text-sm mt-0.5">${emp.dept}${emp.works_for_station ? ` · <span class="text-amber-700 font-medium">→ ${emp.works_for_station}</span>` : ''}</p>
-          <div class="flex flex-wrap gap-2 mt-2">
-            <span class="badge" style="background-color:${c.bg};color:${c.text}">${badgeParts.join(' · ')}</span>
-            ${isMulti ? `<span class="badge bg-brand-50 text-brand-700 border border-brand-200">${numbers.length} extensions</span>` : ''}
+    <div class="max-h-[90vh] overflow-y-auto">
+      <div class="p-4 sm:p-5">
+        <div class="flex items-start gap-3 sm:gap-4">
+          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-lg sm:text-xl font-bold flex-shrink-0" style="background-color:${c.bg};color:${c.text}">${initials}</div>
+          <div class="min-w-0 flex-1">
+            <h2 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">${emp.name}</h2>
+            ${subLine ? `<p class="text-sm text-slate-500 mt-1 leading-snug">${subLine}</p>` : ''}
+            ${emp.works_for_station ? `<p class="text-sm text-slate-500 mt-0.5 leading-snug">${emp.works_for_station}</p>` : ''}
           </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center flex-shrink-0 cursor-pointer transition-colors">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
         </div>
-        <button onclick="closeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center flex-shrink-0 cursor-pointer transition-colors">
-          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+
+        <div class="grid grid-cols-2 gap-2.5 sm:gap-3 mt-4">
+          ${contactActionTile('call', 'Call', dial ? telHref(dial) : '', !dial, '')}
+          ${contactActionTile('teams', 'Teams', teamsHref, !teamsHref, 'target="_blank" rel="noopener"')}
+          ${contactActionTile('email', 'Email', emp.email ? 'mailto:' + emp.email : '', !emp.email, '')}
+          ${contactActionTile('share', 'Share', '', false, 'shareContact()')}
+        </div>
+
+        <button type="button" onclick="downloadContact()" class="w-full mt-3 flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm sm:text-base rounded-xl py-3 transition-colors cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+          Add to Phone Contacts
         </button>
       </div>
-      <div class="${isMulti ? 'space-y-3' : 'space-y-2'}">
-        ${emp.email ? `
-        <div class="${isMulti ? 'bg-slate-50 rounded-xl p-4 border border-slate-200/60' : ''}">
-          <div class="flex items-center gap-3">
-            <div class="w-8 h-8 rounded-lg bg-brand-50 flex items-center justify-center flex-shrink-0">
-              <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-            </div>
-            <div class="min-w-0">
-              <p class="text-xs text-slate-400 font-medium">Email</p>
-              <a href="mailto:${emp.email}" class="font-semibold text-brand-600 hover:underline break-all">${emp.email}</a>
-            </div>
-          </div>
-        </div>` : ''}
-        ${numsHtml}
+
+      <div class="border-t border-slate-200 px-4 sm:px-5 py-3">
+        ${rowsHtml}
       </div>
     </div>`;
   document.getElementById('modal').classList.remove('hidden');
