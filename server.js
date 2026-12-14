@@ -207,6 +207,16 @@ async function ensureAdminNameEditColumn() {
   }
 }
 
+async function ensureAdminReportViewColumn() {
+  try {
+    await pool.execute(
+      `ALTER TABLE admins ADD COLUMN can_view_reports TINYINT(1) NOT NULL DEFAULT 0`
+    );
+  } catch (e) {
+    if (e.code !== 'ER_DUP_FIELDNAME') throw e;
+  }
+}
+
 async function ensureAdminMustChangePasswordColumn() {
   try {
     await pool.execute(
@@ -329,6 +339,7 @@ function adminPayloadFromRow(row, extra = {}) {
     email: row.email,
     role: row.role,
     can_edit_employee_names: row.role === 'super_admin' || !!row.can_edit_employee_names,
+    can_view_reports: row.role === 'super_admin' || !!row.can_view_reports,
     must_change_password: !!row.must_change_password,
     ...extra,
   };
@@ -1202,6 +1213,22 @@ async function auth(req, res, next) {
     debug('JWT verification failed', e);
     return res.status(401).json({ error: 'Invalid token' });
   }
+}
+
+async function canViewReports(req, res, next) {
+  await auth(req, res, async () => {
+    if (req.admin.role === 'super_admin') return next();
+    try {
+      const [rows] = await pool.execute(
+        'SELECT can_view_reports FROM admins WHERE id = ? AND is_active = 1',
+        [req.admin.id]
+      );
+      if (rows.length && rows[0].can_view_reports) return next();
+    } catch (e) {
+      debug('Report permission check failed', e);
+    }
+    return res.status(403).json({ error: 'You do not have access to change reports' });
+  });
 }
 
 async function superAdmin(req, res, next) {
@@ -2299,7 +2326,7 @@ app.post('/api/employees/:id/extension-removals/:removalId/cancel', adminOnly, a
 app.get('/api/admins', superAdmin, async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      'SELECT id, name, email, role, is_active, can_edit_employee_names, created_at, updated_at FROM admins ORDER BY id'
+      'SELECT id, name, email, role, is_active, can_edit_employee_names, can_view_reports, created_at, updated_at FROM admins ORDER BY id'
     );
     const out = [];
     for (const row of rows) {
@@ -2334,6 +2361,31 @@ app.put('/api/admins/name-editors', superAdmin, async (req, res) => {
       await pool.execute('UPDATE admins SET can_edit_employee_names = 1 WHERE id = ?', [id]);
     }
     await logAction(req.admin.id, 'update_name_editors', 'admin', null, null, { adminIds: ids });
+    res.json({ success: true, adminIds: ids });
+  } catch (e) { debug('Route failed', e); res.status(500).json({ error: e.message }); }
+});
+
+// ── Super Admin: Set who can view change reports (any number, plus super_admin always) ──
+app.put('/api/admins/report-viewers', superAdmin, async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body.adminIds)
+      ? [...new Set(req.body.adminIds.map((id) => parseInt(id, 10)).filter((id) => id > 0))]
+      : [];
+    if (ids.length) {
+      const placeholders = ids.map(() => '?').join(',');
+      const [found] = await pool.execute(
+        `SELECT id FROM admins WHERE id IN (${placeholders}) AND is_active = 1 AND role != 'super_admin'`,
+        ids
+      );
+      if (found.length !== ids.length) {
+        return res.status(400).json({ error: 'One or more selected admins are invalid' });
+      }
+    }
+    await pool.execute(`UPDATE admins SET can_view_reports = 0 WHERE role != 'super_admin'`);
+    for (const id of ids) {
+      await pool.execute('UPDATE admins SET can_view_reports = 1 WHERE id = ?', [id]);
+    }
+    await logAction(req.admin.id, 'update_report_viewers', 'admin', null, null, { adminIds: ids });
     res.json({ success: true, adminIds: ids });
   } catch (e) { debug('Route failed', e); res.status(500).json({ error: e.message }); }
 });
@@ -3135,7 +3187,7 @@ app.post('/api/directory/reports', async (req, res) => {
   }
 });
 
-app.get('/api/directory/reports', superAdmin, async (req, res) => {
+app.get('/api/directory/reports', canViewReports, async (req, res) => {
   try {
     const status = String(req.query.status || '').trim();
     let where = '';
@@ -3159,7 +3211,7 @@ app.get('/api/directory/reports', superAdmin, async (req, res) => {
   }
 });
 
-app.patch('/api/directory/reports/:id', superAdmin, async (req, res) => {
+app.patch('/api/directory/reports/:id', canViewReports, async (req, res) => {
   try {
     const status = String(req.body?.status || '').trim();
     if (!['new', 'read', 'resolved'].includes(status)) {
@@ -3546,7 +3598,7 @@ app.get('/api/verify', auth, async (req, res) => {
   try {
     debug('ENTERED GET /api/verify');
     const [rows] = await pool.execute(
-      'SELECT id, name, email, role, can_edit_employee_names, must_change_password FROM admins WHERE id = ? AND is_active = 1',
+      'SELECT id, name, email, role, can_edit_employee_names, can_view_reports, must_change_password FROM admins WHERE id = ? AND is_active = 1',
       [req.admin.id]
     );
     if (!rows.length) return res.status(401).json({ error: 'Invalid token' });
@@ -3694,6 +3746,13 @@ async function bootSchema() {
     debug('bootSchema: admins.can_edit_employee_names column ready');
   } catch (e) {
     debug('bootSchema: failed to ensure admins.can_edit_employee_names column', e);
+  }
+  try {
+    debug('bootSchema: ensuring admins.can_view_reports column...');
+    await ensureAdminReportViewColumn();
+    debug('bootSchema: admins.can_view_reports column ready');
+  } catch (e) {
+    debug('bootSchema: failed to ensure admins.can_view_reports column', e);
   }
   try {
     debug('bootSchema: ensuring admin_access_ip_grants table...');

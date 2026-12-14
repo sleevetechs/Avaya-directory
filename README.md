@@ -34,6 +34,7 @@ Employee phone directory for **Compass Logistics** — search extensions, mobile
 ### Super admin (`/superadmin`)
 - Manage admin users
 - Designate any number of **employee name editors**
+- Designate any number of admins who can see **change reports** in the admin panel
 - View audit logs
 
 ### Manager (`/admin`, limited tabs)

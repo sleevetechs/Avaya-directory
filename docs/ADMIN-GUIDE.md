@@ -154,6 +154,13 @@ When office IPs exist, directory is **office-network only** (outsiders cannot us
 - Super Admin can always edit names
 - Choose **any number of other admins** who may edit employee names (Yes/No per admin)
 
+### Change report viewers
+
+- Super Admin can always see change reports
+- Choose **any number of other admins** who may see them (Yes/No per admin)
+- Allowed admins get a **Change Reports** tab in their admin panel, where they can mark reports read or resolved
+- Only Super Admin can delete a report
+
 ### Audit logs
 
 - View admin actions (create/update/delete/import)

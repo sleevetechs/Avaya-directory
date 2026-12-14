@@ -85,6 +85,7 @@
     <button id="tabBranches" onclick="showAdminTab('branches')" class="tab-btn px-5 py-2.5 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-700 cursor-pointer">Countries & Locations</button>
     <button id="tabStations" onclick="showAdminTab('stations')" class="tab-btn px-5 py-2.5 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-700 cursor-pointer">Station Tels</button>
     <button id="tabAccess" onclick="showAdminTab('access')" class="tab-btn px-5 py-2.5 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-700 cursor-pointer">Access Control</button>
+    <button id="tabChangeReports" onclick="showAdminTab('change-reports')" class="tab-btn hidden px-5 py-2.5 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-700 cursor-pointer">Change Reports</button>
   </div>
 
   <div id="panelEmployees">
@@ -394,6 +395,37 @@
         </table>
       </div>
       <div id="accessLogEmpty" class="hidden text-center py-10 text-slate-400 text-sm">No access logs in this range</div>
+    </div>
+  </div>
+
+  <div id="panelChangeReports" class="hidden">
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <h2 class="text-lg font-bold text-slate-800">Directory change reports</h2>
+      <select id="changeReportStatusFilter" onchange="loadChangeReports()" class="input-focus border border-slate-200 bg-white rounded-xl px-3 py-2.5 text-sm focus:outline-none cursor-pointer">
+        <option value="">All statuses</option>
+        <option value="new">New</option>
+        <option value="read">Read</option>
+        <option value="resolved">Resolved</option>
+      </select>
+      <button type="button" onclick="loadChangeReports()" class="px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl cursor-pointer">Refresh</button>
+    </div>
+    <p class="text-xs text-slate-500 mb-3">Submitted from the public directory <strong>Report</strong> button.</p>
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <div class="overflow-x-auto max-h-[640px] overflow-y-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50/80 border-b border-slate-100 sticky top-0">
+            <tr>
+              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">When</th>
+              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">From</th>
+              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Private IP</th>
+              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider min-w-[220px]">Message</th>
+              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Status</th>
+              <th class="text-right px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="changeReportTable" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 </main>
@@ -929,6 +961,13 @@ function applyManagerRoleUi() {
     const el = document.getElementById(id);
     if (el) el.classList.toggle('hidden', manager);
   });
+  document.getElementById('tabChangeReports')?.classList.toggle('hidden', !canViewChangeReports());
+}
+
+function canViewChangeReports() {
+  if (!adminUser) return false;
+  if (adminUser.role === 'super_admin') return true;
+  return !!adminUser.can_view_reports;
 }
 
 function getAuthStore() {
@@ -1040,15 +1079,89 @@ function formatDateTime(d) {
   return new Date(d).toLocaleString('en-GB', { day:'2-digit', month:'short', year:'2-digit', hour:'2-digit', minute:'2-digit' });
 }
 
+function reportStatusBadge(status) {
+  if (status === 'resolved') return 'bg-green-100 text-green-800';
+  if (status === 'read') return 'bg-blue-100 text-blue-800';
+  return 'bg-amber-100 text-amber-900';
+}
+
+async function setChangeReportStatus(id, status) {
+  try {
+    const res = await fetch('/api/directory/reports/' + id, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+      body: JSON.stringify({ status }),
+    });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Update failed', '#dc2626'); return; }
+    loadChangeReports();
+  } catch { showToast('Update failed', '#dc2626'); }
+}
+
+async function deleteChangeReport(id) {
+  if (!confirm('Delete this report?')) return;
+  try {
+    const res = await fetch('/api/directory/reports/' + id, {
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer ' + getToken() },
+    });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Delete failed', '#dc2626'); return; }
+    loadChangeReports();
+  } catch { showToast('Delete failed', '#dc2626'); }
+}
+
+async function loadChangeReports() {
+  const tbody = document.getElementById('changeReportTable');
+  if (!tbody) return;
+  const status = document.getElementById('changeReportStatusFilter')?.value || '';
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  try {
+    const res = await fetch('/api/directory/reports?' + params.toString(), {
+      headers: { 'Authorization': 'Bearer ' + getToken() },
+    });
+    if (res.status === 403) { showToast('Access denied', '#dc2626'); return; }
+    const rows = await res.json();
+    tbody.innerHTML = '';
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-12 text-slate-400"><p class="font-medium">No reports yet</p></td></tr>';
+      return;
+    }
+    const canDelete = adminUser && adminUser.role === 'super_admin';
+    rows.forEach(r => {
+      const priv = r.private_ip || '—';
+      const extra = r.private_ips ? ` <span class="text-slate-400">(+${escapeHtml(r.private_ips)})</span>` : '';
+      const from = r.reporter_name ? escapeHtml(r.reporter_name) : '<span class="text-slate-400">Anonymous</span>';
+      const tr = document.createElement('tr');
+      tr.className = r.status === 'new' ? 'bg-amber-50/40 hover:bg-amber-50/70' : 'hover:bg-slate-50';
+      tr.innerHTML = `
+        <td class="px-4 py-3.5 text-xs text-slate-500 whitespace-nowrap align-top">${formatDateTime(r.created_at)}</td>
+        <td class="px-4 py-3.5 text-sm text-slate-800 align-top">${from}</td>
+        <td class="px-4 py-3.5 font-mono text-xs text-slate-800 align-top">${escapeHtml(priv)}${extra}</td>
+        <td class="px-4 py-3.5 text-sm text-slate-700 align-top whitespace-pre-wrap max-w-md">${escapeHtml(r.message || '')}</td>
+        <td class="px-4 py-3.5 align-top"><span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${reportStatusBadge(r.status)}">${escapeHtml(r.status || 'new')}</span></td>
+        <td class="px-4 py-3.5 text-right align-top whitespace-nowrap">
+          ${r.status === 'new' ? `<button type="button" onclick="setChangeReportStatus(${r.id}, 'read')" class="text-xs font-semibold text-brand-700 hover:underline cursor-pointer mr-2">Mark read</button>` : ''}
+          ${r.status !== 'resolved' ? `<button type="button" onclick="setChangeReportStatus(${r.id}, 'resolved')" class="text-xs font-semibold text-green-700 hover:underline cursor-pointer mr-2">Resolved</button>` : ''}
+          ${canDelete ? `<button type="button" onclick="deleteChangeReport(${r.id})" class="text-xs font-semibold text-red-600 hover:underline cursor-pointer">Delete</button>` : ''}
+        </td>`;
+      tbody.appendChild(tr);
+    });
+  } catch { showToast('Error loading reports', '#dc2626'); }
+}
+
 function showAdminTab(tab) {
   if (isIpUpdaterRole()) tab = 'access';
-  if (isManagerRole() && !MANAGER_TABS.has(tab)) tab = 'employees';
+  if (isManagerRole() && !MANAGER_TABS.has(tab) && !(tab === 'change-reports' && canViewChangeReports())) tab = 'employees';
+  if (tab === 'change-reports' && !canViewChangeReports()) tab = 'employees';
   document.getElementById('panelEmployees').classList.toggle('hidden', tab !== 'employees');
   document.getElementById('panelRecent').classList.toggle('hidden', tab !== 'recent');
   document.getElementById('panelDepartments').classList.toggle('hidden', tab !== 'departments');
   document.getElementById('panelBranches').classList.toggle('hidden', tab !== 'branches');
   document.getElementById('panelStations').classList.toggle('hidden', tab !== 'stations');
   document.getElementById('panelAccess').classList.toggle('hidden', tab !== 'access');
+  document.getElementById('panelChangeReports').classList.toggle('hidden', tab !== 'change-reports');
   const active = 'tab-btn px-5 py-2.5 text-sm font-semibold rounded-xl bg-brand-600 text-white cursor-pointer';
   const inactive = 'tab-btn px-5 py-2.5 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-700 cursor-pointer';
   document.getElementById('tabEmployees').className = tab === 'employees' ? active : inactive;
@@ -1057,7 +1170,10 @@ function showAdminTab(tab) {
   document.getElementById('tabBranches').className = tab === 'branches' ? active : inactive;
   document.getElementById('tabStations').className = tab === 'stations' ? active : inactive;
   document.getElementById('tabAccess').className = tab === 'access' ? active : inactive;
+  const crTab = document.getElementById('tabChangeReports');
+  if (crTab) crTab.className = (tab === 'change-reports' ? active : inactive) + (canViewChangeReports() ? '' : ' hidden');
   applyManagerRoleUi();
+  if (tab === 'change-reports') loadChangeReports();
   if (tab === 'recent') loadRecent();
   if (tab === 'departments') loadDepartments();
   if (tab === 'branches') loadBranchesLocations();

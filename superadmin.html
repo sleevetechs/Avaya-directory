@@ -107,6 +107,14 @@
       <p id="nameEditorError" class="hidden mt-3 text-sm text-red-600 font-medium"></p>
       <button type="button" onclick="saveNameEditors()" class="mt-4 px-4 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl cursor-pointer">Save name editors</button>
     </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 mt-6">
+      <h3 class="text-base font-bold text-slate-800">Change report viewers</h3>
+      <p class="text-xs text-slate-500 mt-1">Change reports are visible only to <span class="font-semibold">Super Admin</span> and the <span class="font-semibold">admins you allow</span> below. Allowed admins see a <span class="font-semibold">Change reports</span> tab in their admin panel.</p>
+      <div id="reportViewerList" class="mt-4 space-y-2"></div>
+      <p id="reportViewerError" class="hidden mt-3 text-sm text-red-600 font-medium"></p>
+      <button type="button" onclick="saveReportViewers()" class="mt-4 px-4 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl cursor-pointer">Save report viewers</button>
+    </div>
   </div>
 
   <div id="panelReports" class="hidden">
@@ -399,6 +407,7 @@ async function loadAdmins() {
       tbody.appendChild(tr);
     });
     renderNameEditorRadios(data);
+    renderReportViewerRadios(data);
   } catch { showToast('Error loading admins', '#dc2626'); }
 }
 
@@ -454,6 +463,64 @@ async function saveNameEditors() {
       return;
     }
     showToast('Name editors saved', '#059669');
+    loadAdmins();
+  } catch {
+    showToast('Network error', '#dc2626');
+  }
+}
+
+function renderReportViewerRadios(admins) {
+  const list = document.getElementById('reportViewerList');
+  if (!list) return;
+  list.innerHTML = '';
+  admins.filter(a => a.is_active).forEach(a => {
+    const isSuper = a.role === 'super_admin';
+    const yes = isSuper || !!a.can_view_reports;
+    const row = document.createElement('div');
+    row.className = 'flex flex-wrap items-center justify-between gap-3 py-2.5 px-3 rounded-xl border border-slate-100 bg-slate-50/60';
+    row.innerHTML = `
+      <div class="min-w-0">
+        <p class="font-semibold text-sm text-slate-800">${a.name}${isSuper ? ' <span class="text-[10px] font-bold text-brand-600 uppercase">Always allowed</span>' : ''}</p>
+        <p class="text-xs text-slate-500 truncate">${a.email} · ${a.role}</p>
+      </div>
+      <div class="flex items-center gap-4 shrink-0 text-sm">
+        <label class="inline-flex items-center gap-1.5 cursor-pointer ${isSuper ? 'opacity-60' : ''}">
+          <input type="radio" name="reportViewer_${a.id}" value="0" class="report-viewer-radio" data-admin-id="${a.id}" ${!yes ? 'checked' : ''} ${isSuper ? 'disabled' : ''} />
+          <span>No</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer ${isSuper ? 'opacity-60' : ''}">
+          <input type="radio" name="reportViewer_${a.id}" value="1" class="report-viewer-radio" data-admin-id="${a.id}" ${yes ? 'checked' : ''} ${isSuper ? 'disabled' : ''} />
+          <span>Yes</span>
+        </label>
+      </div>`;
+    list.appendChild(row);
+  });
+}
+
+async function saveReportViewers() {
+  const errEl = document.getElementById('reportViewerError');
+  errEl.classList.add('hidden');
+  const ids = [];
+  document.querySelectorAll('.report-viewer-radio:checked').forEach(r => {
+    if (r.value === '1') ids.push(parseInt(r.dataset.adminId, 10));
+  });
+  const nonSuperIds = ids.filter(id => {
+    const a = (window._adminList || []).find(x => x.id === id);
+    return a && a.role !== 'super_admin';
+  });
+  try {
+    const res = await fetch('/api/admins/report-viewers', {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify({ adminIds: nonSuperIds }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      errEl.textContent = data.error || 'Failed to save';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    showToast('Report viewers saved', '#059669');
     loadAdmins();
   } catch {
     showToast('Network error', '#dc2626');
