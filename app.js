@@ -1175,6 +1175,41 @@ function renderGrid(data) {
 
 let currentModalEmployee = null;
 
+const employeePhotoCache = new Map();
+
+async function employeePhotoUrl(email) {
+  const key = String(email || '').trim().toLowerCase();
+  if (!key) return '';
+  if (employeePhotoCache.has(key)) return employeePhotoCache.get(key);
+  let url = '';
+  try {
+    const res = await fetch('/api/employee-photo?email=' + encodeURIComponent(key), {
+      headers: directoryFetchHeaders(),
+      cache: 'force-cache',
+    });
+    if (res.ok) {
+      const blob = await res.blob();
+      if (blob && blob.size) url = URL.createObjectURL(blob);
+    }
+  } catch (e) { /* no photo: keep initials */ }
+  employeePhotoCache.set(key, url);
+  return url;
+}
+
+// Show the Outlook photo in the opened card. Falls back to the initials.
+async function showEmployeePhoto(emp) {
+  const box = document.getElementById('modalAvatar');
+  if (!box || !emp || !emp.email) return;
+  const url = await employeePhotoUrl(emp.email);
+  if (!url || currentModalEmployee !== emp) return;
+  const img = document.createElement('img');
+  img.src = url;
+  img.alt = '';
+  img.className = 'absolute inset-0 w-full h-full object-cover';
+  box.textContent = '';
+  box.appendChild(img);
+}
+
 function telHref(value) {
   return 'tel:' + String(value || '').replace(/[\s.\-()]/g, '');
 }
@@ -1256,6 +1291,38 @@ async function shareContact() {
   }
 }
 
+// Open the Teams app (desktop or phone) on that person's chat.
+// If the app does not open, the web chat opens in a new tab instead.
+function openTeamsChat(email) {
+  const value = String(email || '').trim();
+  if (!value) return;
+  const webUrl = 'https://teams.microsoft.com/l/chat/0/0?users=' + encodeURIComponent(value);
+  const appUrl = 'msteams:/l/chat/0/0?users=' + encodeURIComponent(value);
+
+  let win = null;
+  try { win = window.open('about:blank', '_blank'); } catch (e) { win = null; }
+
+  let appOpened = false;
+  const markOpened = () => { appOpened = true; };
+  document.addEventListener('visibilitychange', markOpened);
+  window.addEventListener('blur', markOpened);
+
+  setTimeout(() => {
+    document.removeEventListener('visibilitychange', markOpened);
+    window.removeEventListener('blur', markOpened);
+    if (appOpened) {
+      try { if (win) win.close(); } catch (e) { /* ignore */ }
+      return;
+    }
+    if (win && !win.closed) {
+      try { win.location.href = webUrl; return; } catch (e) { /* ignore */ }
+    }
+    window.location.href = webUrl;
+  }, 1500);
+
+  window.location.href = appUrl;
+}
+
 function contactIcon(kind) {
   const base = 'w-5 h-5';
   if (kind === 'call') return `<svg class="${base}" style="color:#296F35" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.948V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>`;
@@ -1284,7 +1351,7 @@ function openModal(emp) {
   const placeLine = locLabel || (emp.state_name && emp.state_name !== 'Main' ? emp.state_name : '') || emp.branch || '';
   const subLine = [emp.dept, placeLine].filter(Boolean).join(' · ');
   const dial = firstDialNumber(numbers);
-  const teamsHref = emp.email ? 'https://teams.microsoft.com/l/chat/0/0?users=' + encodeURIComponent(emp.email) : '';
+  const teamsAction = emp.email ? "openTeamsChat('" + String(emp.email).replace(/['"<>]/g, '') + "')" : '';
 
   const rows = contactLines(emp);
   const rowsHtml = rows.length ? rows.map((r, i) => `
@@ -1300,7 +1367,7 @@ function openModal(emp) {
     <div class="max-h-[90vh] overflow-y-auto">
       <div class="p-4 sm:p-5">
         <div class="flex items-start gap-3 sm:gap-4">
-          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-lg sm:text-xl font-bold flex-shrink-0" style="background-color:${c.bg};color:${c.text}">${initials}</div>
+          <div id="modalAvatar" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-lg sm:text-xl font-bold flex-shrink-0 relative overflow-hidden" style="background-color:${c.bg};color:${c.text}">${initials}</div>
           <div class="min-w-0 flex-1">
             <h2 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">${emp.name}</h2>
             ${subLine ? `<p class="text-sm text-slate-500 mt-1 leading-snug">${subLine}</p>` : ''}
@@ -1313,7 +1380,7 @@ function openModal(emp) {
 
         <div class="grid grid-cols-2 gap-2.5 sm:gap-3 mt-4">
           ${contactActionTile('call', 'Call', dial ? telHref(dial) : '', !dial, '')}
-          ${contactActionTile('teams', 'Teams', teamsHref, !teamsHref, 'target="_blank" rel="noopener"')}
+          ${contactActionTile('teams', 'Teams', '', !emp.email, teamsAction)}
           ${contactActionTile('email', 'Email', emp.email ? 'mailto:' + emp.email : '', !emp.email, '')}
           ${contactActionTile('share', 'Share', '', false, 'shareContact()')}
         </div>
@@ -1329,6 +1396,7 @@ function openModal(emp) {
       </div>
     </div>`;
   document.getElementById('modal').classList.remove('hidden');
+  showEmployeePhoto(emp);
 }
 
 function closeModal() {

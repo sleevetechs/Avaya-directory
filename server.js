@@ -1422,6 +1422,95 @@ app.get('/api/employees', async (req, res) => {
   } catch (e) { debug('Route failed', e); res.status(500).json({ error: e.message }); }
 });
 
+// ── Outlook profile photo (Microsoft Graph, client credentials) ──
+// Set GRAPH_TENANT_ID, GRAPH_CLIENT_ID and GRAPH_CLIENT_SECRET in .env.
+// Without them the route answers 404 and the app keeps showing initials.
+const GRAPH_PHOTO_TTL_MS = 12 * 60 * 60 * 1000;
+const GRAPH_PHOTO_MISS_TTL_MS = 30 * 60 * 1000;
+const graphPhotoCache = new Map();
+let graphTokenCache = { value: '', expiresAt: 0 };
+
+function graphConfigured() {
+  return Boolean(
+    String(process.env.GRAPH_TENANT_ID || '').trim() &&
+    String(process.env.GRAPH_CLIENT_ID || '').trim() &&
+    String(process.env.GRAPH_CLIENT_SECRET || '').trim() &&
+    typeof fetch === 'function'
+  );
+}
+
+async function getGraphToken() {
+  if (!graphConfigured()) return '';
+  if (graphTokenCache.value && Date.now() < graphTokenCache.expiresAt - 60000) return graphTokenCache.value;
+  const url = 'https://login.microsoftonline.com/' + encodeURIComponent(String(process.env.GRAPH_TENANT_ID).trim()) + '/oauth2/v2.0/token';
+  const body = new URLSearchParams({
+    client_id: String(process.env.GRAPH_CLIENT_ID).trim(),
+    client_secret: String(process.env.GRAPH_CLIENT_SECRET).trim(),
+    scope: 'https://graph.microsoft.com/.default',
+    grant_type: 'client_credentials',
+  });
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    throw new Error('Graph token failed: ' + (data.error_description || res.status));
+  }
+  graphTokenCache = {
+    value: data.access_token,
+    expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000,
+  };
+  return graphTokenCache.value;
+}
+
+// GET /api/employee-photo?email=name@compasslog.com → JPEG/PNG bytes, or 404 when there is no photo
+app.get('/api/employee-photo', async (req, res) => {
+  const email = String(req.query.email || '').trim().toLowerCase();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Valid email required' });
+  }
+  if (!graphConfigured()) return res.status(404).end();
+
+  const cached = graphPhotoCache.get(email);
+  if (cached && Date.now() < cached.expiresAt) {
+    if (!cached.buffer) return res.status(404).end();
+    res.setHeader('Content-Type', cached.type);
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    return res.end(cached.buffer);
+  }
+
+  try {
+    const token = await getGraphToken();
+    const url = 'https://graph.microsoft.com/v1.0/users/' + encodeURIComponent(email) + '/photo/$value';
+    let photoRes = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+    if (photoRes.status === 401) {
+      graphTokenCache = { value: '', expiresAt: 0 };
+      const fresh = await getGraphToken();
+      photoRes = await fetch(url, { headers: { Authorization: 'Bearer ' + fresh } });
+    }
+    if (photoRes.status === 404) {
+      graphPhotoCache.set(email, { buffer: null, expiresAt: Date.now() + GRAPH_PHOTO_MISS_TTL_MS });
+      return res.status(404).end();
+    }
+    if (!photoRes.ok) {
+      debug('Graph photo failed (' + photoRes.status + ') for ' + email);
+      return res.status(502).end();
+    }
+    const buffer = Buffer.from(await photoRes.arrayBuffer());
+    const type = photoRes.headers.get('content-type') || 'image/jpeg';
+    graphPhotoCache.set(email, { buffer, type, expiresAt: Date.now() + GRAPH_PHOTO_TTL_MS });
+    if (graphPhotoCache.size > 3000) graphPhotoCache.clear();
+    res.setHeader('Content-Type', type);
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.end(buffer);
+  } catch (e) {
+    debug('Employee photo route failed', e);
+    res.status(502).end();
+  }
+});
+
 // ── Recent created / updated / deleted employees ──
 app.get('/api/employees/recent', adminOnly, async (req, res) => {
   try {

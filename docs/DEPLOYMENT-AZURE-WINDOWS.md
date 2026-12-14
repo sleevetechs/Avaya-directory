@@ -118,6 +118,7 @@ Optional:
 | `DIRECTORY_ALLOW_PASSCODE_OUTSIDE=1` | Allow passcode access even when office IPs are configured |
 | `SIRI_LOOKUP_TOKEN` | Optional secret for iPhone Siri Shortcuts (`X-Siri-Token` header). See [SIRI-SHORTCUT.md](./SIRI-SHORTCUT.md). |
 | `DB_SSL=1` | TLS to remote MySQL (not needed for local MySQL) |
+| `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | Outlook profile photos in the directory card. Needs a Microsoft 365 app registration with the Graph **application** permission `User.Read.All` and admin consent. Without these values the card shows initials. |
 
 **Never commit `.env` or real passwords to GitHub.**
 
