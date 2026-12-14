@@ -28,169 +28,372 @@
     }
   </script>
   <style>
-    body { font-family: 'Inter', system-ui, sans-serif; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: #f4f7f5; }
     .modal-enter { animation: modalIn 0.2s ease-out; }
     @keyframes modalIn { from { opacity: 0; transform: scale(0.97) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
     @keyframes slideIn { from { opacity: 0; transform: translateX(100px); } to { opacity: 1; transform: translateX(0); } }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     .toast-in { animation: slideIn 0.3s ease-out; }
     .fade-in { animation: fadeIn 0.2s ease; }
-    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #f1f5f9; }
-    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 3px; }
-    .tab-btn { transition: all 0.2s ease; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
     .input-focus { transition: border-color 0.2s ease, box-shadow 0.2s ease; }
     .input-focus:focus { border-color: #296F35; box-shadow: 0 0 0 3px rgba(41,111,53,0.12); }
-    @media (prefers-reduced-motion: reduce) { .modal-enter, .toast-in, .fade-in { animation: none; } }
+    .tab-btn { transition: color 0.15s ease, border-color 0.15s ease; }
+    .nav-btn { transition: background-color 0.15s ease, color 0.15s ease; }
+    .chev { transition: transform 0.2s ease; }
+    .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .safe-bottom { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+    @media (max-width: 640px) { html { -webkit-text-size-adjust: 100%; } }
+    @media (prefers-reduced-motion: reduce) { .modal-enter, .toast-in, .fade-in, .chev { animation: none; transition: none; } }
   </style>
 </head>
-<body class="bg-slate-50 min-h-screen">
+<body class="min-h-screen">
 
-<header class="bg-white border-b border-slate-200 sticky top-0 z-50">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6">
-    <div class="flex items-center justify-between h-16">
-      <div class="flex items-center gap-3 min-w-0">
-        <img src="/logo.png" alt="Compass Avaya Directory" class="h-12 w-auto rounded-lg shrink-0" />
+<div class="flex min-h-screen">
+
+  <!-- Sidebar -->
+  <aside class="hidden lg:flex lg:flex-col w-60 shrink-0 bg-white border-r border-slate-200/80 sticky top-0 h-screen">
+    <div class="px-5 pt-6 pb-5 border-b border-slate-100">
+      <div class="flex items-center gap-3">
+        <img src="/logo.png" alt="Compass Avaya Directory" class="h-11 w-auto rounded-lg shrink-0" />
         <div class="min-w-0">
-          <h1 class="text-lg font-bold text-slate-800 leading-tight">Super Admin Panel</h1>
-          <p class="text-brand-600 text-xs font-medium">Manage Admins &amp; View Logs</p>
+          <p class="text-[15px] font-bold text-slate-800 leading-tight">Super Admin<br/>Panel</p>
         </div>
       </div>
-      <div class="flex items-center gap-2 text-sm">
-        <span id="adminInfo" class="text-slate-500 hidden sm:inline"></span>
-        <a href="/admin" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors font-medium">Employees</a>
-        <a href="/" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors font-medium">Directory</a>
-        <button onclick="logout()" class="px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl transition-colors font-medium cursor-pointer">Logout</button>
-      </div>
+      <p class="text-[11px] text-slate-400 mt-2">Manage admins &amp; permissions</p>
     </div>
-  </div>
-</header>
 
-<main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-
-  <div class="flex gap-2 mb-6 p-1 bg-white rounded-2xl shadow-sm border border-slate-200/80 inline-flex">
-    <button id="tabAdmins" onclick="showTab('admins')" class="tab-btn px-5 py-2.5 text-sm font-semibold rounded-xl bg-brand-600 text-white cursor-pointer">Admins</button>
-    <button id="tabReports" onclick="showTab('reports')" class="tab-btn px-5 py-2.5 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-700 cursor-pointer">Change reports</button>
-    <button id="tabLogs" onclick="showTab('logs')" class="tab-btn px-5 py-2.5 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-700 cursor-pointer">Activity Logs</button>
-  </div>
-
-  <div id="panelAdmins">
-    <div class="flex items-center justify-between mb-4">
-      <h2 class="text-lg font-bold text-slate-800">Admin Accounts</h2>
-      <button onclick="openAddAdminModal()" class="px-4 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl transition-all duration-200 cursor-pointer flex items-center gap-2 shadow-sm active:scale-[0.97]">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-        Add Admin
+    <nav class="flex-1 px-3 py-4 space-y-1">
+      <button type="button" data-nav="admins" data-nav-style="sidebar" onclick="showTab('admins')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-left cursor-pointer bg-[#eaf7ec] text-[#2e7d3a] font-semibold">
+        <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 7a4 4 0 100 8 4 4 0 000-8zm13 14v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+        <span>Admin Accounts</span>
       </button>
-    </div>
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead>
-            <tr class="border-b border-slate-100 bg-slate-50/80">
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Name</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Email</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Role</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Status</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Created</th>
-              <th class="text-right px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="adminTable" class="divide-y divide-slate-100"></tbody>
-        </table>
+      <button type="button" data-nav="reports" data-nav-style="sidebar" onclick="showTab('reports')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-left cursor-pointer text-slate-600 hover:bg-slate-50">
+        <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+        <span>Change Reports</span>
+      </button>
+      <button type="button" data-nav="logs" data-nav-style="sidebar" onclick="showTab('logs')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-left cursor-pointer text-slate-600 hover:bg-slate-50">
+        <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <span>Audit Logs</span>
+      </button>
+
+      <div class="pt-4 mt-4 border-t border-slate-100 space-y-1">
+        <a href="/admin" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50">
+          <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          <span>Admin Panel</span>
+        </a>
+        <a href="/" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50">
+          <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0zM3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 010 18 15 15 0 010-18z"/></svg>
+          <span>Directory</span>
+        </a>
+      </div>
+    </nav>
+
+    <div class="p-3">
+      <div class="rounded-2xl bg-[#f2f9f3] border border-[#e3f0e4] px-4 py-4">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-[#c99a1f]" fill="currentColor" viewBox="0 0 24 24"><path d="M3 7l4.5 3L12 4l4.5 6L21 7l-1.5 11h-15L3 7z"/></svg>
+          <p class="text-sm font-bold text-slate-800">Super Admin</p>
+        </div>
+        <p id="sidebarAdminName" class="text-[11px] text-slate-500 mt-1 truncate"></p>
+        <p class="text-[11px] text-slate-500 mt-1">You have full access to all features.</p>
+        <button type="button" onclick="logout()" class="mt-3 w-full py-2 rounded-xl bg-white border border-[#dbe9dd] text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer transition-colors">Logout</button>
       </div>
     </div>
+  </aside>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 mt-6">
-      <h3 class="text-base font-bold text-slate-800">Employee name editors</h3>
-      <p class="text-xs text-slate-500 mt-1">Once an employee is added, their name is locked. Only <span class="font-semibold">Super Admin</span> and the <span class="font-semibold">admins you allow</span> below can change names.</p>
-      <div id="nameEditorList" class="mt-4 space-y-2"></div>
-      <p id="nameEditorError" class="hidden mt-3 text-sm text-red-600 font-medium"></p>
-      <button type="button" onclick="saveNameEditors()" class="mt-4 px-4 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl cursor-pointer">Save name editors</button>
-    </div>
+  <!-- Main -->
+  <div class="flex-1 min-w-0 flex flex-col">
 
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 mt-6">
-      <h3 class="text-base font-bold text-slate-800">Change report viewers</h3>
-      <p class="text-xs text-slate-500 mt-1">Change reports are visible only to <span class="font-semibold">Super Admin</span> and the <span class="font-semibold">admins you allow</span> below. Allowed admins see a <span class="font-semibold">Change reports</span> tab in their admin panel.</p>
-      <div id="reportViewerList" class="mt-4 space-y-2"></div>
-      <p id="reportViewerError" class="hidden mt-3 text-sm text-red-600 font-medium"></p>
-      <button type="button" onclick="saveReportViewers()" class="mt-4 px-4 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl cursor-pointer">Save report viewers</button>
-    </div>
-  </div>
-
-  <div id="panelReports" class="hidden">
-    <div class="flex flex-wrap items-center gap-3 mb-4">
-      <h2 class="text-lg font-bold text-slate-800">Directory change reports</h2>
-      <select id="reportStatusFilter" onchange="loadChangeReports()" class="input-focus border border-slate-200 bg-white rounded-xl px-3 py-2.5 text-sm focus:outline-none cursor-pointer">
-        <option value="">All statuses</option>
-        <option value="new">New</option>
-        <option value="read">Read</option>
-        <option value="resolved">Resolved</option>
-      </select>
-      <button type="button" onclick="loadChangeReports()" class="px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl cursor-pointer">Refresh</button>
-    </div>
-    <p class="text-xs text-slate-500 mb-3">Submitted from the public directory <strong>Report</strong> button. <span class="font-mono">Private IP</span> is the user’s office LAN address (e.g. 10.x), not their internet IP.</p>
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-      <div class="overflow-x-auto max-h-[640px] overflow-y-auto">
-        <table class="w-full text-sm">
-          <thead class="bg-slate-50/80 border-b border-slate-100 sticky top-0">
-            <tr>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">When</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">From</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Private IP</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider min-w-[220px]">Message</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Status</th>
-              <th class="text-right px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="changeReportTable" class="divide-y divide-slate-100"></tbody>
-        </table>
+    <!-- Top bar -->
+    <header class="bg-white/90 backdrop-blur border-b border-slate-200/80 sticky top-0 z-40">
+      <div class="flex items-center justify-between gap-3 h-16 px-4 sm:px-6">
+        <div class="flex items-center gap-3 lg:hidden min-w-0">
+          <img src="/logo.png" alt="Compass Avaya Directory" class="h-9 w-auto rounded-lg shrink-0" />
+          <p class="text-sm font-bold text-slate-800 truncate">Super Admin Panel</p>
+        </div>
+        <div class="hidden lg:block"></div>
+                  <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button type="button" onclick="showTab('reports')" class="relative w-9 h-9 grid place-items-center rounded-full bg-slate-50 hover:bg-slate-100 text-slate-500 cursor-pointer transition-colors" title="Change reports">
+            <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            <span id="reportBadge" class="hidden absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold grid place-items-center">0</span>
+          </button>
+          <div class="hidden min-[360px]:flex items-center gap-2 pl-2 sm:pl-3 border-l border-slate-200">
+            <span id="avatarInitials" class="w-9 h-9 rounded-full bg-[#eaf7ec] text-[#2e7d3a] grid place-items-center text-xs font-bold">SA</span>
+            <div class="min-w-0 hidden sm:block">
+              <p id="adminInfo" class="text-xs font-semibold text-slate-800 truncate leading-tight"></p>
+              <p class="text-[11px] text-[#2e7d3a] leading-tight">Super Admin</p>
+            </div>
+          </div>
+          <button type="button" onclick="logout()" class="lg:hidden px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-xs font-semibold cursor-pointer transition-colors">Logout</button>
+        </div>
       </div>
-    </div>
-  </div>
-
-  <div id="panelLogs" class="hidden">
-    <div class="flex flex-wrap items-center gap-3 mb-4">
-      <h2 class="text-lg font-bold text-slate-800">Activity Logs</h2>
-      <select id="logDateFilter" onchange="loadLogs()" class="input-focus border border-slate-200 bg-white rounded-xl px-3 py-2.5 text-sm focus:outline-none cursor-pointer">
-        <option value="">All Time</option>
-        <option value="week">Last Week</option>
-        <option value="month">Last Month</option>
-      </select>
-      <select id="logActionFilter" onchange="loadLogs()" class="input-focus border border-slate-200 bg-white rounded-xl px-3 py-2.5 text-sm focus:outline-none cursor-pointer">
-        <option value="">All Actions</option>
-        <option value="create">Create</option>
-        <option value="update">Update</option>
-        <option value="delete_request">Delete Request</option>
-        <option value="delete_confirm">Delete Confirm</option>
-        <option value="delete_cancel">Delete Cancel</option>
-        <option value="login">Login</option>
-        <option value="create_admin">Create Admin</option>
-        <option value="update_admin">Update Admin</option>
-        <option value="delete_admin">Delete Admin</option>
-      </select>
-    </div>
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-      <div class="overflow-x-auto max-h-[600px] overflow-y-auto">
-        <table class="w-full text-sm">
-          <thead class="bg-slate-50/80 border-b border-slate-100 sticky top-0">
-            <tr>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Date/Time</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Admin</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Action</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Entity</th>
-              <th class="text-left px-4 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Details</th>
-            </tr>
-          </thead>
-          <tbody id="logTable" class="divide-y divide-slate-100"></tbody>
-        </table>
+      <div class="lg:hidden flex gap-2 px-4 pb-3 overflow-x-auto no-scrollbar">
+        <button type="button" data-nav="admins" data-nav-style="mobile" onclick="showTab('admins')" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#eaf7ec] text-[#2e7d3a] cursor-pointer">Admin Accounts</button>
+        <button type="button" data-nav="reports" data-nav-style="mobile" onclick="showTab('reports')" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-50 cursor-pointer">Change Reports</button>
+        <button type="button" data-nav="logs" data-nav-style="mobile" onclick="showTab('logs')" class="nav-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-50 cursor-pointer">Audit Logs</button>
+        <a href="/admin" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-50">Admin Panel</a>
+        <a href="/" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-50">Directory</a>
       </div>
-    </div>
-  </div>
-</main>
+    </header>
 
-<div id="adminModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <main class="flex-1 px-3.5 sm:px-6 py-5 sm:py-6 max-w-6xl w-full">
+
+      <!-- Page title -->
+      <div class="flex flex-wrap items-start justify-between gap-3 mb-5">
+        <div>
+          <h1 class="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">Admin Accounts</h1>
+          <p class="text-sm text-slate-500 mt-1">Manage all admin accounts and their roles</p>
+        </div>
+        <button onclick="openAddAdminModal()" class="w-full sm:w-auto justify-center px-4 py-2.5 text-sm bg-[#2e7d3a] hover:bg-[#256b2f] text-white font-semibold rounded-xl transition-all duration-200 cursor-pointer inline-flex items-center gap-2 shadow-sm shadow-[#2e7d3a]/20 active:scale-[0.97]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+          Add Admin
+        </button>
+      </div>
+
+      <!-- Stats -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+        <div class="bg-[#f4faf4] border border-[#e4f1e6] rounded-2xl px-4 py-4 flex items-center gap-3">
+          <span class="w-10 h-10 rounded-xl bg-white grid place-items-center text-[#2e7d3a] shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 7a4 4 0 100 8 4 4 0 000-8zm13 14v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+          </span>
+          <div class="min-w-0">
+            <p id="statTotal" class="text-xl font-bold text-slate-900 leading-tight">0</p>
+            <p class="text-[11px] text-slate-500">Total Admins</p>
+          </div>
+        </div>
+        <div class="bg-[#f2f7ff] border border-[#e2ecfb] rounded-2xl px-4 py-4 flex items-center gap-3">
+          <span class="w-10 h-10 rounded-xl bg-white grid place-items-center text-[#2563eb] shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l7 3v6c0 4.4-3 8.3-7 9.5C8 19.3 5 15.4 5 11V5l7-3zm-1 13l5-5-1.4-1.4L11 12.2 9.4 10.6 8 12l3 3z"/></svg>
+          </span>
+          <div class="min-w-0">
+            <p id="statActive" class="text-xl font-bold text-slate-900 leading-tight">0</p>
+            <p class="text-[11px] text-slate-500">Active</p>
+          </div>
+        </div>
+        <div class="bg-[#fff8f1] border border-[#fbeadb] rounded-2xl px-4 py-4 flex items-center gap-3">
+          <span class="w-10 h-10 rounded-xl bg-white grid place-items-center text-[#ea8a2f] shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3M12 21a9 9 0 100-18 9 9 0 000 18z"/></svg>
+          </span>
+          <div class="min-w-0">
+            <p id="statInactive" class="text-xl font-bold text-slate-900 leading-tight">0</p>
+            <p class="text-[11px] text-slate-500">Inactive</p>
+          </div>
+        </div>
+        <div class="bg-[#f7f4ff] border border-[#ebe4fb] rounded-2xl px-4 py-4 flex items-center gap-3">
+          <span class="w-10 h-10 rounded-xl bg-white grid place-items-center text-[#7c3aed] shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 17l4-8 3.5 5L14 7l3 6 4-2-2 10H5l-2-4z"/></svg>
+          </span>
+          <div class="min-w-0">
+            <p id="statSuper" class="text-xl font-bold text-slate-900 leading-tight">0</p>
+            <p class="text-[11px] text-slate-500">Super Admin</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- List card -->
+      <div class="bg-white rounded-3xl border border-slate-200/70 shadow-sm overflow-hidden">
+
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 sm:px-5 border-b border-slate-100">
+          <div class="flex items-center overflow-x-auto no-scrollbar -mx-1 px-1">
+            <button id="tabAdmins" onclick="showTab('admins')" class="tab-btn flex items-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-3.5 text-xs sm:text-sm font-semibold text-[#2e7d3a] border-b-2 border-[#2e7d3a] cursor-pointer whitespace-nowrap">
+              <svg class="hidden sm:block w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 7a4 4 0 100 8 4 4 0 000-8z"/></svg>
+              Admin List
+            </button>
+            <button id="tabLogs" onclick="showTab('logs')" class="tab-btn flex items-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-3.5 text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-700 border-b-2 border-transparent cursor-pointer whitespace-nowrap">
+              <svg class="hidden sm:block w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3M12 21a9 9 0 100-18 9 9 0 000 18z"/></svg>
+              Activity Logs
+            </button>
+            <button id="tabReports" onclick="showTab('reports')" class="tab-btn flex items-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-3.5 text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-700 border-b-2 border-transparent cursor-pointer whitespace-nowrap">
+              <svg class="hidden sm:block w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Change History
+            </button>
+          </div>
+          <div id="adminSearchWrap" class="ml-auto py-2 w-full sm:w-auto">
+            <div class="relative">
+              <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <input id="adminSearch" type="text" oninput="renderAdminTable()" placeholder="Search admin..." class="input-focus w-full sm:w-64 pl-9 pr-3 py-2 border border-slate-200 rounded-xl text-sm bg-slate-50/60 focus:outline-none focus:bg-white" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Admins panel -->
+        <div id="panelAdmins">
+          <div class="overflow-x-auto">
+            <table class="w-full table-fixed sm:table-auto text-sm">
+              <thead>
+                <tr class="bg-[#f3f8f3] border-b border-slate-100">
+                  <th class="text-left px-3 sm:px-5 py-3 font-semibold text-slate-600 text-xs w-auto">Name</th>
+                  <th class="hidden sm:table-cell text-left px-4 py-3 font-semibold text-slate-600 text-xs">Email</th>
+                  <th class="hidden sm:table-cell text-left px-2 sm:px-4 py-3 font-semibold text-slate-600 text-xs">Role</th>
+                  <th class="hidden sm:table-cell text-left px-3 sm:px-4 py-3 font-semibold text-slate-600 text-xs">Status</th>
+                  <th class="text-right px-2 sm:px-5 py-3 font-semibold text-slate-600 text-xs w-[74px] sm:w-auto">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-t border-slate-100 bg-white">
+            <p id="adminCountText" class="text-xs text-slate-500">Showing 0 of 0 admins</p>
+            <div id="adminPager" class="flex items-center gap-1"></div>
+          </div>
+        </div>
+
+        <!-- Logs panel -->
+        <div id="panelLogs" class="hidden">
+          <div class="flex flex-wrap items-center gap-3 px-4 sm:px-5 py-3 border-b border-slate-100">
+            <select id="logDateFilter" onchange="loadLogs()" class="input-focus border border-slate-200 bg-white rounded-xl px-3 py-2 text-sm focus:outline-none cursor-pointer">
+              <option value="">All Time</option>
+              <option value="week">Last Week</option>
+              <option value="month">Last Month</option>
+            </select>
+            <select id="logActionFilter" onchange="loadLogs()" class="input-focus border border-slate-200 bg-white rounded-xl px-3 py-2 text-sm focus:outline-none cursor-pointer">
+              <option value="">All Actions</option>
+              <option value="create">Create</option>
+              <option value="update">Update</option>
+              <option value="delete_request">Delete Request</option>
+              <option value="delete_confirm">Delete Confirm</option>
+              <option value="delete_cancel">Delete Cancel</option>
+              <option value="login">Login</option>
+              <option value="create_admin">Create Admin</option>
+              <option value="update_admin">Update Admin</option>
+              <option value="delete_admin">Delete Admin</option>
+            </select>
+            <button type="button" onclick="loadLogs()" class="ml-auto px-3 py-2 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl cursor-pointer">Refresh</button>
+          </div>
+          <div class="overflow-x-auto max-h-[70vh] sm:max-h-[600px] overflow-y-auto">
+            <table class="w-full min-w-[680px] text-sm">
+              <thead class="sticky top-0 bg-[#f3f8f3] border-b border-slate-100">
+                <tr>
+                  <th class="text-left px-4 sm:px-5 py-3 font-semibold text-slate-600 text-xs">Date/Time</th>
+                  <th class="text-left px-4 py-3 font-semibold text-slate-600 text-xs">Admin</th>
+                  <th class="text-left px-4 py-3 font-semibold text-slate-600 text-xs">Action</th>
+                  <th class="text-left px-4 py-3 font-semibold text-slate-600 text-xs">Entity</th>
+                  <th class="text-left px-4 py-3 font-semibold text-slate-600 text-xs">Details</th>
+                </tr>
+              </thead>
+              <tbody id="logTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Reports panel -->
+        <div id="panelReports" class="hidden">
+          <div class="flex flex-wrap items-center gap-3 px-4 sm:px-5 py-3 border-b border-slate-100">
+            <select id="reportStatusFilter" onchange="loadChangeReports()" class="input-focus border border-slate-200 bg-white rounded-xl px-3 py-2 text-sm focus:outline-none cursor-pointer">
+              <option value="">All statuses</option>
+              <option value="new">New</option>
+              <option value="read">Read</option>
+              <option value="resolved">Resolved</option>
+            </select>
+            <button type="button" onclick="loadChangeReports()" class="ml-auto px-3 py-2 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl cursor-pointer">Refresh</button>
+          </div>
+          <p class="px-4 sm:px-5 pt-3 text-xs text-slate-500">Submitted from the public directory <strong>Report</strong> button. <span class="font-mono">Private IP</span> is the user’s office LAN address (e.g. 10.x), not their internet IP.</p>
+          <div class="overflow-x-auto max-h-[70vh] sm:max-h-[600px] overflow-y-auto mt-2">
+            <table class="w-full min-w-[760px] text-sm">
+              <thead class="sticky top-0 bg-[#f3f8f3] border-b border-slate-100">
+                <tr>
+                  <th class="text-left px-4 sm:px-5 py-3 font-semibold text-slate-600 text-xs">When</th>
+                  <th class="text-left px-4 py-3 font-semibold text-slate-600 text-xs">From</th>
+                  <th class="text-left px-4 py-3 font-semibold text-slate-600 text-xs">Private IP</th>
+                  <th class="text-left px-4 py-3 font-semibold text-slate-600 text-xs min-w-[220px]">Message</th>
+                  <th class="text-left px-4 py-3 font-semibold text-slate-600 text-xs">Status</th>
+                  <th class="text-right px-4 sm:px-5 py-3 font-semibold text-slate-600 text-xs">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="changeReportTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Permission settings -->
+      <div id="permissionCard" class="bg-white rounded-3xl border border-slate-200/70 shadow-sm mt-6 overflow-hidden">
+        <div class="flex items-center gap-3 px-4 sm:px-6 py-4 bg-[#f8fbf8] border-b border-slate-100">
+          <span class="w-10 h-10 rounded-xl bg-[#eaf7ec] grid place-items-center text-[#2e7d3a] shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3l7 3v5.5c0 4.4-3 8.4-7 9.5-4-1.1-7-5.1-7-9.5V6l7-3z"/></svg>
+          </span>
+          <div class="min-w-0">
+            <p class="text-base font-bold text-slate-900">Permission Settings</p>
+            <p class="text-xs text-slate-500">Control which admins can access specific administrative features.</p>
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-3">
+
+          <div class="border border-slate-200/80 rounded-2xl overflow-hidden">
+            <button type="button" onclick="togglePermission('nameEditors')" class="w-full flex items-center gap-3 px-4 py-3.5 text-left cursor-pointer hover:bg-slate-50/60 transition-colors">
+              <span class="hidden sm:grid w-10 h-10 rounded-xl bg-[#eef7ef] place-items-center text-[#2e7d3a] shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.232 5.232l3.536 3.536M4 20h4l10.5-10.5a2.5 2.5 0 10-3.536-3.536L4.5 16.5V20z"/></svg>
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="block text-sm font-semibold text-slate-800">Employee Name Editors</span>
+                <span class="block text-xs text-slate-500">Admins allowed to change employee names.</span>
+              </span>
+              <span id="nameEditorsCount" class="px-2 sm:px-2.5 py-1 rounded-lg bg-[#eef7ef] text-[#2e7d3a] text-[11px] sm:text-xs font-bold whitespace-nowrap">0 of 0</span>
+              <svg id="chevNameEditors" class="chev w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div id="permNameEditors" class="hidden px-4 pb-4">
+              <p class="text-[11px] text-slate-500 mb-3">Super Admin always has this right. Choose the admins you also allow.</p>
+              <div id="nameEditorList" class="space-y-2"></div>
+              <p id="nameEditorError" class="hidden mt-3 text-sm text-red-600 font-medium"></p>
+            </div>
+          </div>
+
+          <div class="border border-slate-200/80 rounded-2xl overflow-hidden">
+            <button type="button" onclick="togglePermission('reportViewers')" class="w-full flex items-center gap-3 px-4 py-3.5 text-left cursor-pointer hover:bg-slate-50/60 transition-colors">
+              <span class="hidden sm:grid w-10 h-10 rounded-xl bg-[#eef4ff] place-items-center text-[#2563eb] shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6m4 6V9m4 10V5M5 19h14"/></svg>
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="block text-sm font-semibold text-slate-800">Change Report Viewers</span>
+                <span class="block text-xs text-slate-500">Admins allowed to view change reports.</span>
+              </span>
+              <span id="reportViewersCount" class="px-2 sm:px-2.5 py-1 rounded-lg bg-[#eef4ff] text-[#2563eb] text-[11px] sm:text-xs font-bold whitespace-nowrap">0 of 0</span>
+              <svg id="chevReportViewers" class="chev w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div id="permReportViewers" class="hidden px-4 pb-4">
+              <p class="text-[11px] text-slate-500 mb-3">Super Admin always has this right. Allowed admins see a Change Reports tab in their own admin panel.</p>
+              <div id="reportViewerList" class="space-y-2"></div>
+              <p id="reportViewerError" class="hidden mt-3 text-sm text-red-600 font-medium"></p>
+            </div>
+          </div>
+
+          <div class="border border-slate-200/80 rounded-2xl overflow-hidden">
+            <button type="button" onclick="togglePermission('other')" class="w-full flex items-center gap-3 px-4 py-3.5 text-left cursor-pointer hover:bg-slate-50/60 transition-colors">
+              <span class="hidden sm:grid w-10 h-10 rounded-xl bg-[#f4f0ff] place-items-center text-[#7c3aed] shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065zM15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="block text-sm font-semibold text-slate-800">Other Permissions</span>
+                <span class="block text-xs text-slate-500">Manage additional access settings.</span>
+              </span>
+              <svg id="chevOther" class="chev w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div id="permOther" class="hidden px-4 pb-4">
+              <p class="text-xs text-slate-500">No more permissions here yet. Office IP access for an IP updater is set when you edit that admin: open the <strong>Admin List</strong>, press the pencil, choose <strong>IP updater</strong>, then tick the offices.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end px-4 sm:px-5 pb-4 sm:pb-5">
+          <button type="button" onclick="saveAllPermissions()" class="w-full sm:w-auto justify-center px-4 py-2.5 text-sm bg-[#2e7d3a] hover:bg-[#256b2f] text-white font-semibold rounded-xl cursor-pointer inline-flex items-center gap-2 shadow-sm shadow-[#2e7d3a]/20 active:scale-[0.97] transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+            Save All Changes
+          </button>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div id="adminModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
   <div class="absolute inset-0 bg-black/30 backdrop-blur-sm fade-in" onclick="closeAdminModal()"></div>
-  <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md z-10 modal-enter p-6">
+  <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md z-10 modal-enter p-5 sm:p-6 max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between mb-5">
       <h2 id="adminModalTitle" class="text-lg font-bold text-slate-800">Add Admin</h2>
       <button onclick="closeAdminModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer transition-colors">
@@ -250,10 +453,12 @@
   </div>
 </div>
 
-<div id="toast" class="hidden fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl shadow-xl text-sm font-semibold text-white toast-in"></div>
+<div id="toast" class="hidden fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 z-50 px-5 py-3.5 rounded-2xl shadow-xl text-sm font-semibold text-white text-center sm:text-left toast-in"></div>
 
 <script>
 let adminUser = null;
+let adminPage = 1;
+const ADMIN_PAGE_SIZE = 10;
 
 function getToken() { return localStorage.getItem('token') || sessionStorage.getItem('token'); }
 function logout() { localStorage.removeItem('token'); localStorage.removeItem('admin'); sessionStorage.removeItem('token'); sessionStorage.removeItem('admin'); window.location.href = '/login'; }
@@ -280,17 +485,40 @@ function resetPasswordVisibility(inputId) {
   btn.setAttribute('aria-label', 'Show password');
 }
 
+const TAB_ACTIVE = 'tab-btn flex items-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-3.5 text-xs sm:text-sm font-semibold text-[#2e7d3a] border-b-2 border-[#2e7d3a] cursor-pointer whitespace-nowrap';
+const TAB_IDLE = 'tab-btn flex items-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-3.5 text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-700 border-b-2 border-transparent cursor-pointer whitespace-nowrap';
+
 function showTab(tab) {
   document.getElementById('panelAdmins').classList.toggle('hidden', tab !== 'admins');
   document.getElementById('panelReports').classList.toggle('hidden', tab !== 'reports');
   document.getElementById('panelLogs').classList.toggle('hidden', tab !== 'logs');
-  const activeTab = 'tab-btn px-5 py-2.5 text-sm font-semibold rounded-xl bg-brand-600 text-white cursor-pointer';
-  const inactiveTab = 'tab-btn px-5 py-2.5 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-700 cursor-pointer';
-  document.getElementById('tabAdmins').className = tab === 'admins' ? activeTab : inactiveTab;
-  document.getElementById('tabReports').className = tab === 'reports' ? activeTab : inactiveTab;
-  document.getElementById('tabLogs').className = tab === 'logs' ? activeTab : inactiveTab;
+  document.getElementById('tabAdmins').className = tab === 'admins' ? TAB_ACTIVE : TAB_IDLE;
+  document.getElementById('tabReports').className = tab === 'reports' ? TAB_ACTIVE : TAB_IDLE;
+  document.getElementById('tabLogs').className = tab === 'logs' ? TAB_ACTIVE : TAB_IDLE;
+  document.getElementById('adminSearchWrap').classList.toggle('hidden', tab !== 'admins');
+  document.getElementById('permissionCard').classList.toggle('hidden', tab !== 'admins');
+
+  document.querySelectorAll('[data-nav]').forEach(el => {
+    const on = el.dataset.nav === tab;
+    el.classList.remove('bg-[#eaf7ec]', 'bg-slate-50', 'text-[#2e7d3a]', 'text-slate-600', 'font-semibold', 'font-medium');
+    if (on) {
+      ['bg-[#eaf7ec]', 'text-[#2e7d3a]', 'font-semibold'].forEach(c => el.classList.add(c));
+    } else {
+      const idle = el.dataset.navStyle === 'mobile' ? ['bg-slate-50', 'text-slate-600', 'font-medium'] : ['text-slate-600'];
+      idle.forEach(c => el.classList.add(c));
+    }
+  });
+
   if (tab === 'logs') loadLogs();
   if (tab === 'reports') loadChangeReports();
+}
+
+function togglePermission(key) {
+  const body = document.getElementById('perm' + key.charAt(0).toUpperCase() + key.slice(1));
+  const chev = document.getElementById('chev' + key.charAt(0).toUpperCase() + key.slice(1));
+  if (!body) return;
+  const open = body.classList.toggle('hidden') === false;
+  if (chev) chev.classList.toggle('rotate-180', open);
 }
 
 function reportStatusBadge(status) {
@@ -309,6 +537,7 @@ async function setChangeReportStatus(id, status) {
     const data = await res.json();
     if (!res.ok) { showToast(data.error || 'Update failed', '#dc2626'); return; }
     loadChangeReports();
+    loadReportBadge();
   } catch { showToast('Update failed', '#dc2626'); }
 }
 
@@ -322,6 +551,7 @@ async function deleteChangeReport(id) {
     const data = await res.json();
     if (!res.ok) { showToast(data.error || 'Delete failed', '#dc2626'); return; }
     loadChangeReports();
+    loadReportBadge();
   } catch { showToast('Delete failed', '#dc2626'); }
 }
 
@@ -349,12 +579,12 @@ async function loadChangeReports() {
       const tr = document.createElement('tr');
       tr.className = r.status === 'new' ? 'bg-amber-50/40 hover:bg-amber-50/70' : 'hover:bg-slate-50';
       tr.innerHTML = `
-        <td class="px-4 py-3.5 text-xs text-slate-500 whitespace-nowrap align-top">${formatDate(r.created_at)}</td>
+        <td class="px-4 sm:px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap align-top">${formatDate(r.created_at)}</td>
         <td class="px-4 py-3.5 text-sm text-slate-800 align-top">${from}</td>
         <td class="px-4 py-3.5 font-mono text-xs text-slate-800 align-top">${escapeHtml(priv)}${extra}</td>
         <td class="px-4 py-3.5 text-sm text-slate-700 align-top whitespace-pre-wrap max-w-md">${escapeHtml(r.message || '')}</td>
-        <td class="px-4 py-3.5 align-top"><span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${reportStatusBadge(r.status)}">${escapeHtml(r.status || 'new')}</span></td>
-        <td class="px-4 py-3.5 text-right align-top whitespace-nowrap">
+        <td class="px-4 py-3.5 align-top"><span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold ${reportStatusBadge(r.status)}">${escapeHtml(r.status || 'new')}</span></td>
+        <td class="px-4 sm:px-5 py-3.5 text-right align-top whitespace-nowrap">
           ${r.status === 'new' ? `<button type="button" onclick="setChangeReportStatus(${r.id}, 'read')" class="text-xs font-semibold text-brand-700 hover:underline cursor-pointer mr-2">Mark read</button>` : ''}
           ${r.status !== 'resolved' ? `<button type="button" onclick="setChangeReportStatus(${r.id}, 'resolved')" class="text-xs font-semibold text-green-700 hover:underline cursor-pointer mr-2">Resolved</button>` : ''}
           <button type="button" onclick="deleteChangeReport(${r.id})" class="text-xs font-semibold text-red-600 hover:underline cursor-pointer">Delete</button>
@@ -362,6 +592,19 @@ async function loadChangeReports() {
       tbody.appendChild(tr);
     });
   } catch { showToast('Error loading reports', '#dc2626'); }
+}
+
+async function loadReportBadge() {
+  const badge = document.getElementById('reportBadge');
+  if (!badge) return;
+  try {
+    const res = await fetch('/api/directory/reports?status=new', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+    if (!res.ok) return;
+    const rows = await res.json();
+    const n = Array.isArray(rows) ? rows.length : 0;
+    badge.textContent = n > 9 ? '9+' : String(n);
+    badge.classList.toggle('hidden', n === 0);
+  } catch {}
 }
 
 function formatDate(d) {
@@ -374,9 +617,32 @@ function showToast(msg, color) {
   t.textContent = msg;
   t.style.background = color;
   t.classList.remove('hidden');
-  t.className = 'hidden fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl shadow-xl text-sm font-semibold text-white toast-in';
+  t.className = 'hidden fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 z-50 px-5 py-3.5 rounded-2xl shadow-xl text-sm font-semibold text-white text-center sm:text-left toast-in';
   t.classList.remove('hidden');
   setTimeout(() => t.classList.add('hidden'), 3200);
+}
+
+function initialsOf(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '??';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function roleMeta(role) {
+  const map = {
+    super_admin: ['Super Admin', 'bg-[#f3eeff] text-[#6d28d9]', 'bg-[#f3eeff] text-[#6d28d9]'],
+    admin: ['Admin', 'bg-[#e9f7ec] text-[#2e7d3a]', 'bg-[#e9f7ec] text-[#2e7d3a]'],
+    manager: ['Manager', 'bg-[#eaf2ff] text-[#1d4ed8]', 'bg-[#eaf2ff] text-[#1d4ed8]'],
+    ip_updater: ['IP Updater', 'bg-[#fff2e6] text-[#c2410c]', 'bg-[#fdf0e5] text-[#c2410c]'],
+    viewer: ['Viewer', 'bg-slate-100 text-slate-600', 'bg-slate-100 text-slate-600'],
+  };
+  return map[role] || [role, 'bg-slate-100 text-slate-600', 'bg-slate-100 text-slate-600'];
+}
+
+function roleBadge(role) {
+  const [label, cls] = roleMeta(role);
+  return `<span class="inline-flex whitespace-nowrap px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold ${cls}">${escapeHtml(label)}</span>`;
 }
 
 async function loadAdmins() {
@@ -385,30 +651,122 @@ async function loadAdmins() {
     if (res.status === 401 || res.status === 403) { logout(); return; }
     const data = await res.json();
     window._adminList = data;
-    const tbody = document.getElementById('adminTable');
-    tbody.innerHTML = '';
-    const PRIMARY = 'super-admin@compasslog.com';
-    data.forEach(a => {
-      const isPrimary = String(a.email || '').toLowerCase() === PRIMARY;
-      const tr = document.createElement('tr');
-      tr.className = 'hover:bg-slate-50 transition-colors';
-      tr.innerHTML = `
-        <td class="px-4 py-3.5 font-semibold text-slate-800">${a.name}${isPrimary ? ' <span class="text-[10px] font-bold text-brand-600 uppercase ml-1">Primary</span>' : ''}</td>
-        <td class="px-4 py-3.5 text-slate-600">${a.email}</td>
-        <td class="px-4 py-3.5"><span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${a.role === 'super_admin' ? 'bg-brand-100 text-brand-700' : a.role === 'viewer' ? 'bg-slate-100 text-slate-700' : a.role === 'manager' ? 'bg-amber-100 text-amber-800' : a.role === 'ip_updater' ? 'bg-violet-100 text-violet-800' : 'bg-blue-100 text-blue-700'}">${a.role === 'ip_updater' ? 'IP updater' : a.role}</span></td>
-        <td class="px-4 py-3.5"><span class="inline-flex items-center gap-1.5 text-xs font-medium ${a.is_active ? 'text-green-700' : 'text-red-700'}"><span class="w-1.5 h-1.5 rounded-full ${a.is_active ? 'bg-green-500' : 'bg-red-500'}"></span>${a.is_active ? 'Active' : 'Inactive'}</span></td>
-        <td class="px-4 py-3.5 text-xs text-slate-400">${formatDate(a.created_at)}</td>
-        <td class="px-4 py-3.5">
-          <div class="flex items-center justify-end gap-1">
-            <button onclick="openEditAdminModal(${a.id})" class="p-2 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-xl cursor-pointer transition-colors" title="${isPrimary ? 'Change password' : 'Edit'}"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
-            ${(!isPrimary && a.id !== adminUser.id) ? `<button onclick="deleteAdmin(${a.id},'${a.name}')" class="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl cursor-pointer transition-colors" title="Deactivate"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>` : ''}
-          </div>
-        </td>`;
-      tbody.appendChild(tr);
-    });
+    renderStats(data);
+    renderAdminTable();
     renderNameEditorRadios(data);
     renderReportViewerRadios(data);
+    renderPermissionCounts(data);
   } catch { showToast('Error loading admins', '#dc2626'); }
+}
+
+function renderStats(data) {
+  const list = Array.isArray(data) ? data : [];
+  document.getElementById('statTotal').textContent = list.length;
+  document.getElementById('statActive').textContent = list.filter(a => a.is_active).length;
+  document.getElementById('statInactive').textContent = list.filter(a => !a.is_active).length;
+  document.getElementById('statSuper').textContent = list.filter(a => a.role === 'super_admin').length;
+}
+
+function renderAdminTable() {
+  const tbody = document.getElementById('adminTable');
+  if (!tbody) return;
+  const all = window._adminList || [];
+  const q = (document.getElementById('adminSearch')?.value || '').trim().toLowerCase();
+  const filtered = q
+    ? all.filter(a => String(a.name || '').toLowerCase().includes(q) || String(a.email || '').toLowerCase().includes(q) || String(a.role || '').toLowerCase().includes(q))
+    : all.slice();
+
+  const pages = Math.max(1, Math.ceil(filtered.length / ADMIN_PAGE_SIZE));
+  if (adminPage > pages) adminPage = pages;
+  const start = (adminPage - 1) * ADMIN_PAGE_SIZE;
+  const rows = filtered.slice(start, start + ADMIN_PAGE_SIZE);
+  const PRIMARY = 'super-admin@compasslog.com';
+
+  tbody.innerHTML = '';
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-14 text-slate-400"><p class="font-medium">No admins found</p></td></tr>';
+  }
+
+  rows.forEach(a => {
+    const isPrimary = String(a.email || '').toLowerCase() === PRIMARY;
+    const [, , avatarCls] = roleMeta(a.role);
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-slate-50/80 transition-colors';
+    tr.innerHTML = `
+      <td class="px-3 sm:px-5 py-3">
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <span class="w-9 h-9 rounded-full grid place-items-center text-[11px] font-bold shrink-0 ${avatarCls}">${escapeHtml(initialsOf(a.name))}</span>
+          <div class="min-w-0 flex-1 sm:max-w-none">
+            <span class="block font-semibold text-slate-800 truncate">${escapeHtml(a.name)}${isPrimary ? ' <span class="text-[10px] font-bold text-brand-600 uppercase ml-1">Primary</span>' : ''}<span class="sm:hidden inline-block w-1.5 h-1.5 rounded-full align-middle ml-1 ${a.is_active ? 'bg-green-500' : 'bg-red-500'}" title="${a.is_active ? 'Active' : 'Inactive'}"></span></span>
+            <span class="sm:hidden flex items-center gap-1.5 mt-0.5 min-w-0">
+              <span class="text-[11px] text-slate-500 truncate min-w-0 flex-1">${escapeHtml(a.email)}</span>
+              <span class="shrink-0">${roleBadge(a.role)}</span>
+            </span>
+          </div>
+        </div>
+      </td>
+      <td class="hidden sm:table-cell px-4 py-3 text-slate-600 truncate max-w-[240px]">${escapeHtml(a.email)}</td>
+      <td class="hidden sm:table-cell px-2 sm:px-4 py-3">${roleBadge(a.role)}</td>
+      <td class="hidden sm:table-cell px-3 sm:px-4 py-3 whitespace-nowrap">
+        <span class="inline-flex items-center gap-1.5 text-xs font-medium ${a.is_active ? 'text-green-700' : 'text-red-700'}" title="${a.is_active ? 'Active' : 'Inactive'}">
+          <span class="w-1.5 h-1.5 rounded-full ${a.is_active ? 'bg-green-500' : 'bg-red-500'}"></span><span class="hidden sm:inline">${a.is_active ? 'Active' : 'Inactive'}</span>
+        </span>
+      </td>
+      <td class="px-2 sm:px-5 py-3">
+        <div class="flex items-center justify-end gap-0.5 sm:gap-1">
+          <button onclick="openEditAdminModal(${a.id})" class="p-1.5 sm:p-2 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-xl cursor-pointer transition-colors" title="${isPrimary ? 'Change password' : 'Edit'}"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
+          ${(!isPrimary && a.id !== adminUser?.id) ? `<button onclick="deleteAdmin(${a.id},'${escapeHtml(a.name)}')" class=" p-1.5 sm:p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl cursor-pointer transition-colors" title="Deactivate"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg></button>` : ''}
+        </div>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+
+  const from = filtered.length ? start + 1 : 0;
+  const to = start + rows.length;
+  document.getElementById('adminCountText').textContent = `Showing ${from} to ${to} of ${filtered.length} admins`;
+  renderPager(pages);
+}
+
+function renderPager(pages) {
+  const pager = document.getElementById('adminPager');
+  if (!pager) return;
+  pager.innerHTML = '';
+  const btnCls = 'min-w-[32px] h-8 px-2 grid place-items-center rounded-lg text-xs font-semibold cursor-pointer transition-colors';
+  const prev = document.createElement('button');
+  prev.type = 'button';
+  prev.className = btnCls + ' border border-slate-200 text-slate-500 hover:bg-slate-50';
+  prev.innerHTML = '&lsaquo;';
+  prev.disabled = adminPage <= 1;
+  prev.onclick = () => { if (adminPage > 1) { adminPage--; renderAdminTable(); } };
+  pager.appendChild(prev);
+
+  for (let p = 1; p <= pages; p++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = p;
+    b.className = btnCls + (p === adminPage ? ' bg-[#2e7d3a] text-white' : ' border border-slate-200 text-slate-600 hover:bg-slate-50');
+    b.onclick = () => { adminPage = p; renderAdminTable(); };
+    pager.appendChild(b);
+  }
+
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.className = btnCls + ' border border-slate-200 text-slate-500 hover:bg-slate-50';
+  next.innerHTML = '&rsaquo;';
+  next.disabled = adminPage >= pages;
+  next.onclick = () => { if (adminPage < pages) { adminPage++; renderAdminTable(); } };
+  pager.appendChild(next);
+}
+
+function renderPermissionCounts(admins) {
+  const list = Array.isArray(admins) ? admins : [];
+  const total = list.length;
+  const nameYes = list.filter(a => a.role === 'super_admin' || a.can_edit_employee_names).length;
+  const reportYes = list.filter(a => a.role === 'super_admin' || a.can_view_reports).length;
+  const nm = document.getElementById('nameEditorsCount');
+  const rp = document.getElementById('reportViewersCount');
+  if (nm) nm.textContent = nameYes + ' of ' + total;
+  if (rp) rp.textContent = reportYes + ' of ' + total;
 }
 
 function renderNameEditorRadios(admins) {
@@ -422,8 +780,8 @@ function renderNameEditorRadios(admins) {
     row.className = 'flex flex-wrap items-center justify-between gap-3 py-2.5 px-3 rounded-xl border border-slate-100 bg-slate-50/60';
     row.innerHTML = `
       <div class="min-w-0">
-        <p class="font-semibold text-sm text-slate-800">${a.name}${isSuper ? ' <span class="text-[10px] font-bold text-brand-600 uppercase">Always allowed</span>' : ''}</p>
-        <p class="text-xs text-slate-500 truncate">${a.email} · ${a.role}</p>
+        <p class="font-semibold text-sm text-slate-800">${escapeHtml(a.name)}${isSuper ? ' <span class="text-[10px] font-bold text-brand-600 uppercase">Always allowed</span>' : ''}</p>
+        <p class="text-xs text-slate-500 truncate">${escapeHtml(a.email)} · ${escapeHtml(a.role)}</p>
       </div>
       <div class="flex items-center gap-4 shrink-0 text-sm">
         <label class="inline-flex items-center gap-1.5 cursor-pointer ${isSuper ? 'opacity-60' : ''}">
@@ -439,36 +797,6 @@ function renderNameEditorRadios(admins) {
   });
 }
 
-async function saveNameEditors() {
-  const errEl = document.getElementById('nameEditorError');
-  errEl.classList.add('hidden');
-  const ids = [];
-  document.querySelectorAll('.name-editor-radio:checked').forEach(r => {
-    if (r.value === '1') ids.push(parseInt(r.dataset.adminId, 10));
-  });
-  const nonSuperIds = ids.filter(id => {
-    const a = (window._adminList || []).find(x => x.id === id);
-    return a && a.role !== 'super_admin';
-  });
-  try {
-    const res = await fetch('/api/admins/name-editors', {
-      method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify({ adminIds: nonSuperIds }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      errEl.textContent = data.error || 'Failed to save';
-      errEl.classList.remove('hidden');
-      return;
-    }
-    showToast('Name editors saved', '#059669');
-    loadAdmins();
-  } catch {
-    showToast('Network error', '#dc2626');
-  }
-}
-
 function renderReportViewerRadios(admins) {
   const list = document.getElementById('reportViewerList');
   if (!list) return;
@@ -480,8 +808,8 @@ function renderReportViewerRadios(admins) {
     row.className = 'flex flex-wrap items-center justify-between gap-3 py-2.5 px-3 rounded-xl border border-slate-100 bg-slate-50/60';
     row.innerHTML = `
       <div class="min-w-0">
-        <p class="font-semibold text-sm text-slate-800">${a.name}${isSuper ? ' <span class="text-[10px] font-bold text-brand-600 uppercase">Always allowed</span>' : ''}</p>
-        <p class="text-xs text-slate-500 truncate">${a.email} · ${a.role}</p>
+        <p class="font-semibold text-sm text-slate-800">${escapeHtml(a.name)}${isSuper ? ' <span class="text-[10px] font-bold text-brand-600 uppercase">Always allowed</span>' : ''}</p>
+        <p class="text-xs text-slate-500 truncate">${escapeHtml(a.email)} · ${escapeHtml(a.role)}</p>
       </div>
       <div class="flex items-center gap-4 shrink-0 text-sm">
         <label class="inline-flex items-center gap-1.5 cursor-pointer ${isSuper ? 'opacity-60' : ''}">
@@ -497,31 +825,36 @@ function renderReportViewerRadios(admins) {
   });
 }
 
-async function saveReportViewers() {
-  const errEl = document.getElementById('reportViewerError');
-  errEl.classList.add('hidden');
+async function savePermission(endpoint, radioClass, errId) {
+  const errEl = document.getElementById(errId);
+  if (errEl) errEl.classList.add('hidden');
   const ids = [];
-  document.querySelectorAll('.report-viewer-radio:checked').forEach(r => {
+  document.querySelectorAll('.' + radioClass + ':checked').forEach(r => {
     if (r.value === '1') ids.push(parseInt(r.dataset.adminId, 10));
   });
   const nonSuperIds = ids.filter(id => {
     const a = (window._adminList || []).find(x => x.id === id);
     return a && a.role !== 'super_admin';
   });
+  const res = await fetch(endpoint, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ adminIds: nonSuperIds }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (errEl) { errEl.textContent = data.error || 'Failed to save'; errEl.classList.remove('hidden'); }
+    return false;
+  }
+  return true;
+}
+
+async function saveAllPermissions() {
   try {
-    const res = await fetch('/api/admins/report-viewers', {
-      method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify({ adminIds: nonSuperIds }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      errEl.textContent = data.error || 'Failed to save';
-      errEl.classList.remove('hidden');
-      return;
+    const a = await savePermission('/api/admins/name-editors', 'name-editor-radio', 'nameEditorError');
+    const b = await savePermission('/api/admins/report-viewers', 'report-viewer-radio', 'reportViewerError');
+    if (a && b) {
+      showToast('Permissions saved', '#059669');
+      loadAdmins();
+    } else {
+      showToast('Some permissions did not save', '#dc2626');
     }
-    showToast('Report viewers saved', '#059669');
-    loadAdmins();
   } catch {
     showToast('Network error', '#dc2626');
   }
@@ -614,7 +947,6 @@ async function openEditAdminModal(id) {
       document.getElementById('adminActive').disabled = isPrimary;
       if (isPrimary) {
         document.getElementById('adminModalTitle').textContent = 'Change Super Admin password';
-        // Keep role value for display when disabled — inject temp option
         const roleSel = document.getElementById('adminRole');
         if (![...roleSel.options].some(o => o.value === 'super_admin')) {
           const opt = document.createElement('option');
@@ -732,11 +1064,11 @@ async function loadLogs() {
       const tr = document.createElement('tr');
       tr.className = 'hover:bg-slate-50 transition-colors';
       tr.innerHTML = `
-        <td class="px-4 py-3.5 text-xs text-slate-400 whitespace-nowrap">${formatDate(l.created_at)}</td>
-        <td class="px-4 py-3.5 text-xs font-medium text-slate-700">${l.admin_name || l.admin_email}</td>
-        <td class="px-4 py-3.5"><span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${actionBadge}">${l.action}</span></td>
-        <td class="px-4 py-3.5 text-xs text-slate-600">${l.entity_type}${l.entity_id ? ' #' + l.entity_id : ''}</td>
-        <td class="px-4 py-3.5 text-xs text-slate-500 max-w-[240px] truncate" title="${details}">${details}</td>`;
+        <td class="px-4 sm:px-5 py-3.5 text-xs text-slate-400 whitespace-nowrap">${formatDate(l.created_at)}</td>
+        <td class="px-4 py-3.5 text-xs font-medium text-slate-700">${escapeHtml(l.admin_name || l.admin_email)}</td>
+        <td class="px-4 py-3.5"><span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold ${actionBadge}">${escapeHtml(l.action)}</span></td>
+        <td class="px-4 py-3.5 text-xs text-slate-600">${escapeHtml(l.entity_type)}${l.entity_id ? ' #' + l.entity_id : ''}</td>
+        <td class="px-4 py-3.5 text-xs text-slate-500 max-w-[240px] truncate" title="${escapeHtml(details)}">${escapeHtml(details)}</td>`;
       tbody.appendChild(tr);
     });
   } catch { showToast('Error loading logs', '#dc2626'); }
@@ -762,7 +1094,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   if (adminUser.role !== 'super_admin') { window.location.href = '/admin'; return; }
   document.getElementById('adminInfo').textContent = adminUser.name + ' (Super Admin)';
+  document.getElementById('avatarInitials').textContent = initialsOf(adminUser.name);
+  document.getElementById('sidebarAdminName').textContent = adminUser.name;
   loadAdmins();
+  loadReportBadge();
 });
 </script>
 <script src="/register-sw.js"></script>
