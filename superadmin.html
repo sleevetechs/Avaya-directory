@@ -102,7 +102,7 @@
 
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 mt-6">
       <h3 class="text-base font-bold text-slate-800">Employee name editors</h3>
-      <p class="text-xs text-slate-500 mt-1">Once an employee is added, their name is locked. Only <span class="font-semibold">Super Admin</span> and up to <span class="font-semibold">2 admins</span> below can change names.</p>
+      <p class="text-xs text-slate-500 mt-1">Once an employee is added, their name is locked. Only <span class="font-semibold">Super Admin</span> and the <span class="font-semibold">admins you allow</span> below can change names.</p>
       <div id="nameEditorList" class="mt-4 space-y-2"></div>
       <p id="nameEditorError" class="hidden mt-3 text-sm text-red-600 font-medium"></p>
       <button type="button" onclick="saveNameEditors()" class="mt-4 px-4 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl cursor-pointer">Save name editors</button>
@@ -441,11 +441,6 @@ async function saveNameEditors() {
     const a = (window._adminList || []).find(x => x.id === id);
     return a && a.role !== 'super_admin';
   });
-  if (nonSuperIds.length > 2) {
-    errEl.textContent = 'Choose at most 2 admins (Super Admin always has access).';
-    errEl.classList.remove('hidden');
-    return;
-  }
   try {
     const res = await fetch('/api/admins/name-editors', {
       method: 'PUT',

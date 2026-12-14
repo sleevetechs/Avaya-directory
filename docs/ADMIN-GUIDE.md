@@ -57,7 +57,7 @@ If someone at the office sees “office network only”:
 ### Edit employee
 
 - Click employee row → edit
-- **Names are locked** after creation — only Super Admin and up to **2 designated name editors** can change names (configured in Super Admin panel)
+- **Names are locked** after creation — only Super Admin and the **designated name editors** can change names (configured in Super Admin panel)
 
 ### Delete employee
 
@@ -152,7 +152,7 @@ When office IPs exist, directory is **office-network only** (outsiders cannot us
 ### Employee name editors
 
 - Super Admin can always edit names
-- Choose up to **2 other admins** who may edit employee names (Yes/No per admin)
+- Choose **any number of other admins** who may edit employee names (Yes/No per admin)
 
 ### Audit logs
 

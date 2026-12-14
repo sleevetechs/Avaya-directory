@@ -2313,15 +2313,12 @@ app.get('/api/admins', superAdmin, async (req, res) => {
   } catch (e) { debug('Route failed', e); res.status(500).json({ error: e.message }); }
 });
 
-// ── Super Admin: Set who can edit employee names (max 2, plus super_admin always) ──
+// ── Super Admin: Set who can edit employee names (any number, plus super_admin always) ──
 app.put('/api/admins/name-editors', superAdmin, async (req, res) => {
   try {
     const ids = Array.isArray(req.body.adminIds)
       ? [...new Set(req.body.adminIds.map((id) => parseInt(id, 10)).filter((id) => id > 0))]
       : [];
-    if (ids.length > 2) {
-      return res.status(400).json({ error: 'Maximum 2 name editors allowed (Super Admin always has access)' });
-    }
     if (ids.length) {
       const placeholders = ids.map(() => '?').join(',');
       const [found] = await pool.execute(

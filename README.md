@@ -33,7 +33,7 @@ Employee phone directory for **Compass Logistics** — search extensions, mobile
 
 ### Super admin (`/superadmin`)
 - Manage admin users
-- Designate up to two **employee name editors**
+- Designate any number of **employee name editors**
 - View audit logs
 
 ### Manager (`/admin`, limited tabs)
